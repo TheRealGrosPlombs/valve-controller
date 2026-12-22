@@ -1,0 +1,654 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Valve Controller — outputs M1–M8</title>
+<style>
+  :root {
+    --bg: #0f141b;
+    --panel: #161d27;
+    --panel2: #1c2633;
+    --line: #27323f;
+    --text: #e6edf5;
+    --muted: #8ea0b5;
+    --accent: #4da3ff;
+    --on: #39d98a;
+    --on-glow: rgba(57, 217, 138, .32);
+    --danger: #ff5d6c;
+    --warn: #ffb020;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background:
+      radial-gradient(1200px 600px at 15% -10%, #1b2a3d 0%, transparent 60%),
+      radial-gradient(900px 500px at 100% 0%, #172235 0%, transparent 55%),
+      var(--bg);
+    color: var(--text);
+    font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    min-height: 100vh;
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 26px 20px 40px; }
+
+  header {
+    display: flex; align-items: flex-start; justify-content: space-between;
+    gap: 16px; flex-wrap: wrap; margin-bottom: 20px;
+  }
+  h1 { margin: 0; font-size: 26px; letter-spacing: .2px; }
+  .sub { margin: 4px 0 0; color: var(--muted); font-size: 13.5px; }
+  h2 { margin: 0 0 12px; font-size: 15px; text-transform: uppercase; letter-spacing: .09em; color: var(--muted); font-weight: 600; }
+  h3 { margin: 0 0 10px; font-size: 14px; font-weight: 600; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  h3 .addr { font: 12px ui-monospace, Consolas, monospace; color: var(--accent); background: rgba(77,163,255,.12); border: 1px solid rgba(77,163,255,.3); padding: 1px 7px; border-radius: 999px; }
+  h3 .map { font-weight: 400; color: var(--muted); font-size: 13px; }
+
+  .pill {
+    display: inline-flex; align-items: center; gap: 8px; padding: 7px 13px;
+    border-radius: 999px; border: 1px solid var(--line); background: var(--panel);
+    font-size: 13.5px; color: var(--text); white-space: nowrap; margin-top: 4px;
+  }
+  .pill .dot { width: 9px; height: 9px; border-radius: 50%; background: #5b6b7d; }
+  .pill.ok .dot { background: var(--on); box-shadow: 0 0 10px var(--on); }
+  .pill.busy .dot { background: var(--warn); animation: blink 1s infinite; }
+  .pill.err .dot { background: var(--danger); }
+  @keyframes blink { 50% { opacity: .25; } }
+
+  .card {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 16px;
+    padding: 18px 18px 16px; margin-bottom: 16px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, .25);
+  }
+  .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .row.between { justify-content: space-between; }
+  .row.between h2 { margin: 0; }
+
+  label { font-size: 13.5px; color: var(--muted); }
+  select {
+    flex: 1 1 260px; min-width: 220px; padding: 9px 10px; border-radius: 10px;
+    background: var(--panel2); color: var(--text); border: 1px solid var(--line);
+    font: inherit; outline: none;
+  }
+  select:focus-visible { border-color: var(--accent); }
+  select:disabled { opacity: .55; }
+
+  .btn {
+    padding: 9px 15px; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--panel2); color: var(--text); font: inherit; font-weight: 600;
+    cursor: pointer; transition: background .15s, border-color .15s, transform .05s;
+  }
+  .btn:hover:not(:disabled) { border-color: #3a4a5e; background: #222f3f; }
+  .btn:active:not(:disabled) { transform: translateY(1px); }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .btn.primary { background: rgba(77,163,255,.18); border-color: rgba(77,163,255,.55); color: #cfe6ff; }
+  .btn.danger { background: rgba(255,93,108,.14); border-color: rgba(255,93,108,.5); color: #ffd2d7; }
+  .btn.small { padding: 5px 10px; font-size: 12.5px; font-weight: 500; }
+  kbd {
+    font: 11px ui-monospace, Consolas, monospace; margin-left: 6px; padding: 1px 5px;
+    border: 1px solid rgba(255,255,255,.22); border-radius: 5px; opacity: .8;
+  }
+
+  .hint { color: var(--muted); font-size: 12.8px; margin: 12px 0 0; }
+  .hint code { background: #0b1016; padding: 1px 5px; border-radius: 5px; font-size: 12px; }
+
+  .banner {
+    margin: 0 0 14px; padding: 11px 13px; border-radius: 10px; font-size: 13.5px;
+    background: rgba(255,93,108,.1); border: 1px solid rgba(255,93,108,.45); color: #ffd2d7;
+  }
+  .banner.warn { background: rgba(255,176,32,.08); border-color: rgba(255,176,32,.45); color: #ffe2b0; }
+  .hidden { display: none; }
+
+  .board { margin-top: 16px; padding-top: 14px; border-top: 1px dashed var(--line); }
+  .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+
+  .valve {
+    position: relative; display: flex; flex-direction: column; gap: 2px;
+    padding: 14px 14px 12px; border-radius: 14px; cursor: pointer;
+    background: var(--panel2); border: 1px solid var(--line); color: var(--text);
+    text-align: left; font: inherit; transition: border-color .15s, box-shadow .15s, background .15s, transform .06s;
+  }
+  .valve:not(:disabled):hover { border-color: #3a4a5e; transform: translateY(-1px); }
+  .valve:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .valve:disabled { opacity: .45; cursor: not-allowed; }
+  .vname { font-size: 30px; font-weight: 750; letter-spacing: .5px; line-height: 1.1; }
+  .vsub { color: var(--muted); font-size: 12.5px; }
+  .vstate {
+    position: absolute; top: 12px; right: 12px; font-size: 11.5px; font-weight: 700;
+    letter-spacing: .08em; padding: 3px 9px; border-radius: 999px;
+    background: #243040; color: var(--muted); border: 1px solid var(--line);
+  }
+  .valve[aria-pressed="true"] {
+    background: linear-gradient(180deg, #1e3a30 0%, #1b332b 100%);
+    border-color: var(--on);
+    box-shadow: 0 0 0 1px rgba(57,217,138,.55), 0 0 24px var(--on-glow);
+  }
+  .valve[aria-pressed="true"] .vstate { background: var(--on); color: #06231a; border-color: transparent; }
+  .valve[aria-pressed="true"] .vname { color: #c9ffe4; }
+
+  .log {
+    margin: 12px 0 0; height: 190px; overflow: auto; padding: 10px 12px;
+    background: #0b1016; border: 1px solid var(--line); border-radius: 10px;
+    font: 12px/1.55 ui-monospace, Consolas, monospace; white-space: pre-wrap; color: #b7c4d4;
+  }
+  .log .tx { color: #7fb7ff; }
+  .log .err { color: #ff7d89; }
+  .log .warn { color: #ffc65c; }
+  .log .sys { color: #7d8ea1; }
+
+  @media (max-width: 720px) {
+    .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .vname { font-size: 25px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Valve Controller</h1>
+      <p class="sub">8 solenoid outputs · two stacked Motor Shield V2 · 0x60 → M1–M4 · 0x64 → M5–M8</p>
+    </div>
+    <div id="status" class="pill"><span class="dot"></span><span id="statusText">Disconnected</span></div>
+  </header>
+
+  <section class="card">
+    <h2>Serial connection</h2>
+    <div class="row">
+      <label for="portSelect">COM port</label>
+      <select id="portSelect" aria-label="Serial port"></select>
+      <button id="btnConnect" class="btn primary">Connect</button>
+      <button id="btnDisconnect" class="btn" disabled>Disconnect</button>
+    </div>
+    <p id="connHint" class="hint">
+      Pick a port from the list, then <strong>Connect</strong>. Ports you have granted to this page stay in the list.
+      Not listed yet? Choose <strong>＋ Add new port…</strong> — the browser's picker shows the real
+      <code>COM3</code> / <code>COM4</code> names. Chrome or Edge only, served from
+      <code>http://127.0.0.1:8765</code>.
+    </p>
+    <div id="unsupported" class="banner hidden">
+      Web Serial is not available here. Open this page in Chrome or Edge from a local address
+      (<code>http://127.0.0.1:8765</code> or <code>http://localhost:8765</code>), not from another browser or a network URL.
+    </div>
+    <div id="noResponse" class="banner warn hidden">
+      The port is open but the controller has not answered. Is the <code>valve-controller</code> sketch flashed,
+      and did you pick the Arduino's port (CH340, usually COM3)?
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="row between" style="margin-bottom: 14px;">
+      <h2>Outputs</h2>
+      <button id="btnAllOff" class="btn danger" disabled>All OFF <kbd>0</kbd></button>
+    </div>
+
+    <div class="board" style="margin-top: 0; padding-top: 0; border-top: 0;">
+      <h3>Board 1 <span class="addr">0x60</span> <span class="map">shield M1–M4 → outputs M1–M4</span></h3>
+      <div class="grid" id="grid1"></div>
+    </div>
+    <div class="board">
+      <h3>Board 2 <span class="addr">0x64</span> <span class="map">shield M1–M4 → outputs M5–M8</span></h3>
+      <div class="grid" id="grid2"></div>
+    </div>
+    <p class="hint">
+      Click a tile to energise / release that valve. Keys <code>1</code>–<code>8</code> toggle M1–M8,
+      <code>0</code> releases all. Buttons stay disabled until the controller reports its state.
+      The page pings the controller every second; if the page is closed the Arduino releases every output after 10 s.
+    </p>
+  </section>
+
+  <section class="card">
+    <div class="row between">
+      <h2>Serial log</h2>
+      <button id="btnClearLog" class="btn small">Clear</button>
+    </div>
+    <pre id="log" class="log" aria-live="off"></pre>
+  </section>
+</div>
+
+<script>
+/* -------------------------------------------------------------------------
+   Pure protocol helpers (no DOM access — unit-testable in Node)
+   ------------------------------------------------------------------------- */
+'use strict';
+
+var KNOWN_USB_VENDORS = {
+  0x1a86: 'WCH CH340',
+  0x2341: 'Arduino',
+  0x2a03: 'Arduino',
+  0x0403: 'FTDI',
+  0x10c4: 'SiLabs CP210x',
+  0x067b: 'Prolific PL2303'
+};
+
+function hex4(n) { return Number(n).toString(16).padStart(4, '0'); }
+
+// Label for a remembered Web Serial port (the browser never reveals "COM3").
+function describePortInfo(info, index) {
+  var label = 'Port ' + (index + 1);
+  if (!info || info.usbVendorId === undefined || info.usbVendorId === null) {
+    return label + ' — serial device';
+  }
+  var name = KNOWN_USB_VENDORS[info.usbVendorId] || 'USB serial';
+  return label + ' — ' + name + ' (' + hex4(info.usbVendorId) + ':' + hex4(info.usbProductId) + ')';
+}
+
+// "STATE 01000000" -> [true,false,false,false,false,false,false,false] or null
+function parseStateLine(line) {
+  var m = /^STATE\s+([01]{8})$/.exec(line);
+  if (!m) return null;
+  return Array.prototype.map.call(m[1], function (ch) { return ch === '1'; });
+}
+
+// Command the sketch expects for output n (1..8)
+function valveCommand(n, on) { return 'M' + n + ' ' + (on ? 'ON' : 'OFF'); }
+
+/* -------------------------------------------------------------------------
+   App (needs the DOM; skipped when this file is evaluated under Node)
+   ------------------------------------------------------------------------- */
+(function () {
+  'use strict';
+  if (typeof document === 'undefined' || typeof navigator === 'undefined') return;
+
+  var $ = function (sel) { return document.querySelector(sel); };
+
+  // Output model: board 1 (0x60) channels 1..4 = M1..M4,
+  //               board 2 (0x64) channels 1..4 = M5..M8
+  var valves = [];
+  for (var n = 1; n <= 8; n++) {
+    var board = n <= 4 ? 1 : 2;
+    valves.push({ n: n, board: board, addr: board === 1 ? '0x60' : '0x64', ch: ((n - 1) % 4) + 1, on: false, el: null });
+  }
+
+  var serial = ('serial' in navigator) ? navigator.serial : null;
+  var enc = new TextEncoder();
+  var el = {};
+
+  // Connection state
+  var portList = [];
+  var selectedPort = null;
+  var currentPort = null;
+  var writer = null;
+  var reader = null;
+  var connecting = false;
+  var connected = false;
+  var closing = false;
+  var stateKnown = false;
+  var rxBuffer = '';
+  var rxBytes = 0;
+  var heartbeatTimer = null;
+  var noReplyTimer = null;
+  var keepLockResolve = null;
+
+  // ---- small UI helpers ----------------------------------------------------
+  function errText(e) { return (e && (e.message || e.name)) || String(e); }
+
+  function setStatus(kind, text) {
+    el.status.className = 'pill' + (kind ? ' ' + kind : '');
+    el.statusText.textContent = text;
+  }
+
+  function log(text, cls) {
+    var row = document.createElement('div');
+    if (cls) row.className = cls;
+    var d = new Date();
+    var stamp = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2) + ':' + ('0' + d.getSeconds()).slice(-2);
+    row.textContent = stamp + '  ' + text;
+    el.log.appendChild(row);
+    while (el.log.childElementCount > 200) el.log.removeChild(el.log.firstChild);
+    el.log.scrollTop = el.log.scrollHeight;
+  }
+
+  function shortName(port) {
+    try {
+      var info = port.getInfo ? port.getInfo() : {};
+      if (info && info.usbVendorId !== undefined && info.usbVendorId !== null) {
+        var base = KNOWN_USB_VENDORS[info.usbVendorId] || 'USB serial';
+        return base + ' ' + hex4(info.usbVendorId) + ':' + hex4(info.usbProductId);
+      }
+    } catch (e) { /* ignore */ }
+    return 'serial port';
+  }
+
+  // ---- valve tiles ---------------------------------------------------------
+  function buildValveTiles() {
+    valves.forEach(function (v) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'valve';
+      b.dataset.n = String(v.n);
+      b.setAttribute('aria-pressed', 'false');
+      b.disabled = true;
+      b.innerHTML =
+        '<span class="vname">M' + v.n + '</span>' +
+        '<span class="vsub">board ' + v.board + ' (' + v.addr + ') · M' + v.ch + '</span>' +
+        '<span class="vstate">OFF</span>';
+      b.addEventListener('click', function () { toggleValve(v.n); });
+      v.el = b;
+      (v.board === 1 ? $('#grid1') : $('#grid2')).appendChild(b);
+    });
+  }
+
+  function renderValves() {
+    valves.forEach(function (v) {
+      if (!v.el) return;
+      v.el.setAttribute('aria-pressed', v.on ? 'true' : 'false');
+      v.el.querySelector('.vstate').textContent = v.on ? 'ON' : 'OFF';
+    });
+  }
+
+  function updateControls() {
+    var canConnect = !!serial && !connected && !connecting && !!selectedPort;
+    el.btnConnect.disabled = !canConnect;
+    el.btnDisconnect.disabled = !connected || connecting;
+    el.portSelect.disabled = connected || connecting || !serial;
+    var ready = connected && stateKnown;
+    el.btnAllOff.disabled = !ready;
+    valves.forEach(function (v) { if (v.el) v.el.disabled = !ready; });
+  }
+
+  // ---- port drop-down --------------------------------------------------------
+  async function refreshPorts(selectThis) {
+    if (!serial) return;
+    var ports = [];
+    try { ports = await serial.getPorts(); } catch (e) { log('getPorts failed: ' + errText(e), 'err'); }
+    if (selectThis && ports.indexOf(selectThis) < 0) ports.push(selectThis);
+    portList = ports;
+    if (selectThis) selectedPort = selectThis;
+    renderPortOptions();
+    updateControls();
+  }
+
+  function renderPortOptions() {
+    var sel = el.portSelect;
+    sel.innerHTML = '';
+    if (!portList.length) {
+      var o0 = document.createElement('option');
+      o0.value = '';
+      o0.textContent = 'No port added yet';
+      sel.appendChild(o0);
+    }
+    portList.forEach(function (p, i) {
+      var o = document.createElement('option');
+      o.value = String(i);
+      var info = {};
+      try { info = p.getInfo ? p.getInfo() : {}; } catch (e) { info = {}; }
+      o.textContent = describePortInfo(info, i);
+      sel.appendChild(o);
+    });
+    var add = document.createElement('option');
+    add.value = 'add';
+    add.textContent = '＋ Add new port…';
+    sel.appendChild(add);
+
+    if (selectedPort && portList.indexOf(selectedPort) >= 0) {
+      sel.value = String(portList.indexOf(selectedPort));
+    } else if (portList.length) {
+      selectedPort = portList[0];
+      sel.value = '0';
+    } else {
+      selectedPort = null;
+      sel.value = '';
+    }
+  }
+
+  async function onPortSelectChange() {
+    var val = el.portSelect.value;
+    if (val === 'add') {
+      try {
+        var p = await serial.requestPort();
+        await refreshPorts(p);
+      } catch (e) {
+        renderPortOptions();          // picker cancelled: restore previous choice
+      }
+      return;
+    }
+    if (val !== '') selectedPort = portList[Number(val)] || null;
+    updateControls();
+  }
+
+  // ---- connect / disconnect --------------------------------------------------
+  async function connect() {
+    if (!serial || !selectedPort || connected || connecting) return;
+    connecting = true;
+    updateControls();
+    setStatus('busy', 'Opening ' + shortName(selectedPort) + '…');
+    try {
+      await selectedPort.open({ baudRate: 115200, dataBits: 8, stopBits: 1, parity: 'none', flowControl: 'none' });
+    } catch (e) {
+      connecting = false;
+      log('open failed: ' + errText(e), 'err');
+      setStatus('err', 'Open failed — ' + errText(e));
+      updateControls();
+      return;
+    }
+    currentPort = selectedPort;
+    writer = currentPort.writable.getWriter();
+    connecting = false;
+    connected = true;
+    stateKnown = false;
+    rxBuffer = '';
+    rxBytes = 0;
+    el.noResponse.classList.add('hidden');
+    valves.forEach(function (v) { v.on = false; });
+    renderValves();
+    log('Port opened at 115200 baud — waiting for controller…', 'sys');
+    setStatus('busy', 'Waiting for controller…');
+    updateControls();
+    readLoop(currentPort);
+    startHeartbeat();
+    holdKeepalive();
+    clearTimeout(noReplyTimer);
+    noReplyTimer = setTimeout(function () {
+      if (connected && rxBytes === 0 && !closing) el.noResponse.classList.remove('hidden');
+    }, 5000);
+  }
+
+  async function disconnect() {
+    if (!connected || closing) return;
+    await send('ALL OFF', false);      // best-effort release before we let go
+    await cleanup(true);
+    log('Port closed', 'sys');
+    setStatus('', 'Disconnected');
+  }
+
+  async function cleanup(closePort) {
+    stopHeartbeat();
+    clearTimeout(noReplyTimer);
+    el.noResponse.classList.add('hidden');
+    closing = true;
+    connected = false;
+    if (reader) { try { await reader.cancel(); } catch (e) { /* ignore */ } }
+    await new Promise(function (r) { setTimeout(r, 80); });
+    if (writer) { try { writer.releaseLock(); } catch (e) { /* ignore */ } writer = null; }
+    var port = currentPort;
+    currentPort = null;
+    if (closePort && port) {
+      try { await port.close(); } catch (e) { log('close warning: ' + errText(e), 'warn'); }
+    }
+    closing = false;
+    stateKnown = false;
+    rxBuffer = '';
+    valves.forEach(function (v) { v.on = false; });
+    renderValves();
+    releaseKeepalive();
+    updateControls();
+  }
+
+  async function lostConnection(reason) {
+    if (!connected && !connecting) return;
+    log(reason, 'warn');
+    await cleanup(true);
+    setStatus('err', 'Disconnected — ' + reason);
+  }
+
+  // ---- serial IO --------------------------------------------------------------
+  async function send(cmd, quiet) {
+    if (!connected || !writer) return false;
+    try {
+      if (!quiet) log('TX ' + cmd, 'tx');
+      await writer.write(enc.encode(cmd + '\n'));
+      return true;
+    } catch (e) {
+      log('write failed: ' + errText(e), 'err');
+      return false;
+    }
+  }
+
+  async function readLoop(port) {
+    var decoder = new TextDecoder();
+    var error = null;
+    reader = port.readable.getReader();
+    try {
+      while (true) {
+        var res = await reader.read();
+        if (res.done) break;
+        if (res.value) {
+          rxBytes += res.value.length;
+          rxBuffer += decoder.decode(res.value, { stream: true });
+          var i;
+          while ((i = rxBuffer.indexOf('\n')) >= 0) {
+            var line = rxBuffer.slice(0, i).replace(/\r$/, '').trim();
+            rxBuffer = rxBuffer.slice(i + 1);
+            if (line) onLine(line);
+          }
+          if (rxBuffer.length > 4000) rxBuffer = '';   // runaway guard
+        }
+      }
+    } catch (e) {
+      error = e;
+    } finally {
+      try { reader.releaseLock(); } catch (e) { /* ignore */ }
+      reader = null;
+    }
+    if (!closing) {
+      if (error) log('serial read error: ' + errText(error), 'err');
+      lostConnection('Port closed or unplugged');
+    }
+  }
+
+  function onLine(line) {
+    if (line === 'PONG') return;                    // heartbeat reply, kept quiet
+    var state = parseStateLine(line);
+    if (state) {
+      log('RX ' + line);
+      applyState(state);
+      return;
+    }
+    var cls = line.indexOf('ERR') === 0 ? 'err' : (line.indexOf('WATCHDOG') === 0 ? 'warn' : '');
+    log('RX ' + line, cls);
+    if (line.indexOf('READY') === 0) {
+      el.noResponse.classList.add('hidden');
+      setStatus('ok', 'Connected · controller ready');
+      send('STATUS');
+    } else if (line.indexOf('ERR') === 0) {
+      send('STATUS');                              // resync after an error
+    }
+  }
+
+  function applyState(bits) {
+    stateKnown = true;
+    valves.forEach(function (v, i) { v.on = !!bits[i]; });
+    renderValves();
+    updateControls();
+    if (connected) {
+      el.noResponse.classList.add('hidden');
+      setStatus('ok', 'Connected · ' + shortName(currentPort));
+    }
+  }
+
+  // ---- user actions -----------------------------------------------------------
+  function toggleValve(n) {
+    if (!connected || !stateKnown) return;
+    var v = valves[n - 1];
+    send(valveCommand(v.n, !v.on));
+  }
+
+  function allOff() {
+    if (!connected || !stateKnown) return;
+    send('ALL OFF');
+  }
+
+  function onKey(e) {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    var tag = (e.target && e.target.tagName) || '';
+    if (tag === 'SELECT' || tag === 'INPUT' || tag === 'TEXTAREA') return;
+    if (e.key >= '1' && e.key <= '8') toggleValve(Number(e.key));
+    else if (e.key === '0') allOff();
+  }
+
+  // ---- heartbeat & background-tab keepalive -----------------------------------
+  // Sketch watchdog: if no message arrives for 10 s while an output is ON, the
+  // Arduino releases everything. We ping every second while connected.
+  function startHeartbeat() {
+    stopHeartbeat();
+    heartbeatTimer = setInterval(function () {
+      if (connected && !closing) send('PING', true);
+    }, 1000);
+  }
+
+  function stopHeartbeat() {
+    if (heartbeatTimer) { clearInterval(heartbeatTimer); heartbeatTimer = null; }
+  }
+
+  // Chrome/Edge intensively throttle timers of long-hidden tabs; holding a Web
+  // Lock keeps our 1 s heartbeat running while the tab is in the background.
+  function holdKeepalive() {
+    if (!navigator.locks || keepLockResolve) return;
+    try {
+      navigator.locks.request('valve-controller-keepalive', { mode: 'shared' }, function () {
+        return new Promise(function (resolve) { keepLockResolve = resolve; });
+      });
+    } catch (e) { /* Web Locks unavailable: closed tab is still covered by watchdog */ }
+  }
+
+  function releaseKeepalive() {
+    if (keepLockResolve) { var r = keepLockResolve; keepLockResolve = null; r(); }
+  }
+
+  // ---- init ---------------------------------------------------------------------
+  function init() {
+    el.status = $('#status');
+    el.statusText = $('#statusText');
+    el.portSelect = $('#portSelect');
+    el.btnConnect = $('#btnConnect');
+    el.btnDisconnect = $('#btnDisconnect');
+    el.btnAllOff = $('#btnAllOff');
+    el.btnClearLog = $('#btnClearLog');
+    el.log = $('#log');
+    el.unsupported = $('#unsupported');
+    el.noResponse = $('#noResponse');
+
+    buildValveTiles();
+    renderValves();
+
+    el.portSelect.addEventListener('change', function () { onPortSelectChange(); });
+    el.btnConnect.addEventListener('click', function () { connect(); });
+    el.btnDisconnect.addEventListener('click', function () { disconnect(); });
+    el.btnAllOff.addEventListener('click', function () { allOff(); });
+    el.btnClearLog.addEventListener('click', function () { el.log.textContent = ''; });
+    document.addEventListener('keydown', onKey);
+
+    if (!serial) {
+      el.unsupported.classList.remove('hidden');
+      setStatus('err', 'Web Serial unavailable');
+      log('navigator.serial is not available in this browser/context', 'err');
+      updateControls();
+      return;
+    }
+
+    serial.addEventListener('connect', function () { refreshPorts(); });
+    serial.addEventListener('disconnect', function (e) {
+      if (currentPort && e.target === currentPort) lostConnection('Port unplugged');
+      setTimeout(function () { refreshPorts(); }, 300);
+    });
+
+    refreshPorts();
+    updateControls();
+    setStatus('', 'Disconnected');
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
+</script>
+</body>
+</html>

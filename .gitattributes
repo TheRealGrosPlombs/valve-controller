@@ -1,0 +1,2 @@
+# keep every vendored file byte-for-byte as shipped (no EOL rewriting)
+* -text
