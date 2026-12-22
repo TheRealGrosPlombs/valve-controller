@@ -37,7 +37,7 @@ docs/preview.png               screenshot of the page
 
 ## Quick start — use the page on a laptop (no toolchain)
 
-1. Download **`valve-controller-web-1.0.0.zip`** from
+1. Download **`valve-controller-web-1.0.1.zip`** from
    [Releases](../../releases/latest). It contains the page, the launcher, and the
    official **WCH CH340/CH341 Windows driver** (`drivers/CH341SER.EXE`).
 2. Install the CH340 driver once if Windows does not show a COM port for the
@@ -53,6 +53,35 @@ docs/preview.png               screenshot of the page
 Needs **Chrome or Edge** (Web Serial API); Firefox/Safari show a red
 "Web Serial is not available" banner. The page must run in a secure context:
 `http://127.0.0.1:8765/` (served by the launcher) or `file://…/index.html`.
+
+### Fresh Windows 10 — nothing to enable for the .bat
+
+`Start Valve Controller.bat` / `serve.bat` call PowerShell with
+`-ExecutionPolicy Bypass`, so they work with the default `Restricted` policy.
+It also tests that Python actually runs (`python -c "import sys"`) before using
+it, because a fresh Windows 10/11 ships a Microsoft Store *python.exe stub* that
+`where python` finds but that cannot start a server — v1.0.0 fell into that trap
+and started nothing; fixed in v1.0.1 (falls back to `serve.ps1`).
+
+Only these optional items may need enabling on a fresh PC:
+
+- **Running `.ps1` directly in PowerShell** (`running scripts is disabled on this
+  system`, default policy `Restricted`):
+  `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` (no admin needed); check
+  with `Get-ExecutionPolicy -List`; or run once with
+  `powershell -ExecutionPolicy Bypass -File .\serve.ps1`.
+- **Mark of the Web / SmartScreen** on downloaded files: right-click the `.zip`
+  > Properties > tick *Unblock* before extracting, or after extraction
+  `Get-ChildItem -Recurse | Unblock-File` in PowerShell; SmartScreen: *More info*
+  > *Run anyway*.
+- **Browser:** a fresh Windows 10 before updates only has Edge Legacy, which has
+  no Web Serial — run Windows Update (Chromium Edge) or install Chrome.
+- If `Get-ExecutionPolicy -List` shows `MachinePolicy`, a domain/company policy
+  overrides `-ExecutionPolicy Bypass`; only an administrator can change that.
+
+Tested on this machine by simulating both cases in a stripped `PATH`: Python as
+an always-failing Store stub and no Python at all — the .bat fell back to the
+PowerShell server and served the page in both.
 
 The browser never reveals `COM3` to a page; the drop-down lists ports you have
 already granted, labelled by USB ID (`Port 1 — WCH CH340 (1a86:7523)`). The

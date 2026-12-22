@@ -39,7 +39,7 @@ re-flash, and update this table.
 
 ## Files shipped only in the laptop web package (GitHub Release asset)
 
-Not part of the firmware build; included in `valve-controller-web-1.0.0.zip`.
+Not part of the firmware build; included in `valve-controller-web-1.0.1.zip`.
 
 | What | Where in zip | Origin | SHA-256 |
 | --- | --- | --- | --- |

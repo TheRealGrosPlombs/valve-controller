@@ -1,8 +1,10 @@
 @echo off
 rem Valve Controller - serve this folder on http://127.0.0.1:8765/ and open it
 rem in Chrome or Edge (Web Serial needs a Chromium browser).
-rem Server: Python if installed, otherwise the built-in PowerShell server
-rem (serve.ps1). With neither, the page is opened directly as index.html.
+rem
+rem Server: Python if it actually runs, otherwise the built-in PowerShell server
+rem (serve.ps1). No execution-policy change is needed: PowerShell is called with
+rem -ExecutionPolicy Bypass, so this works on a fresh Windows 10/11.
 setlocal EnableExtensions
 cd /d "%~dp0"
 
@@ -19,12 +21,23 @@ for %%P in (
 set "URL=http://127.0.0.1:8765/"
 set "STARTED="
 
-rem --- prefer Python for the local web server --------------------------------
+rem --- page folder: this folder (laptop package) or .\web (repo checkout) ---
+set "DIR=%~dp0."
+if not exist "%~dp0index.html" if exist "%~dp0web\index.html" set "DIR=%~dp0web"
+
+rem --- Python only if it actually runs ----------------------------------------
+rem A fresh Windows 10/11 has a "python.exe" Microsoft Store stub in WindowsApps
+rem that "where python" finds but that cannot start a server. Running
+rem   python -c "import sys"
+rem fails on that stub, so we use that as the test instead of "where".
 set "PY="
-where py >nul 2>nul && set "PY=py -3"
-if not defined PY ( where python >nul 2>nul && set "PY=python" )
+py -3 -c "import sys" >nul 2>nul && set "PY=py -3"
+if not defined PY (
+  python -c "import sys" >nul 2>nul && set "PY=python"
+)
+
 if defined PY (
-  start "Valve Controller server" /min %PY% -m http.server 8765 --bind 127.0.0.1 --directory "%~dp0."
+  start "Valve Controller server" /min %PY% -m http.server 8765 --bind 127.0.0.1 --directory "%DIR%"
   set "STARTED=1"
 )
 
@@ -35,10 +48,12 @@ if not defined STARTED if exist "%~dp0serve.ps1" (
 )
 
 if defined STARTED (
-  rem give the server a moment to come up
-  ping -n 3 127.0.0.1 >nul
-) else (
-  set "URL=%~dp0index.html"
+  rem wait until 127.0.0.1:8765 accepts connections (up to ~12 s)
+  powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "for ($i = 0; $i -lt 48; $i++) { try { $c = New-Object Net.Sockets.TcpClient; $c.Connect('127.0.0.1', 8765); $c.Close(); exit 0 } catch { Start-Sleep -Milliseconds 250 } }; exit 1"
+  if errorlevel 1 (
+    echo The local server did not start - opening index.html directly.
+    set "URL=%~dp0index.html"
+  )
 )
 
 rem --- open the page -----------------------------------------------------------

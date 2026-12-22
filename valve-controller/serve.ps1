@@ -8,8 +8,14 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $rootFull = [IO.Path]::GetFullPath($Root).TrimEnd('\')
-$listener = New-Object System.Net.Sockets.TcpListener([System.Net.IPAddress]::Loopback, $Port)
-$listener.Start()
+try {
+  $listener = New-Object System.Net.Sockets.TcpListener([System.Net.IPAddress]::Loopback, $Port)
+  $listener.Start()
+} catch {
+  Write-Host "Could not start the local server on http://127.0.0.1:$Port/ - is the port already in use? ($($_.Exception.Message))"
+  Start-Sleep -Seconds 8
+  exit 1
+}
 Write-Host "Valve Controller page: http://127.0.0.1:$Port/   (Ctrl+C to stop)"
 
 $mime = @{
